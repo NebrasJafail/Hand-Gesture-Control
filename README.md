@@ -77,4 +77,8 @@ The model looks at only 1 frame out of 3, and the picture on the page updates ev
 MediaPipe (Google) for the hand landmarks.
 
 ## Website 
-- Link: https://hand-gesture-control.streamlit.app/
+- **Live web demo (camera in your browser):** https://wavely.streamlit.app/
+- **Download for Windows (full control of your computer):** https://github.com/NebrasJafail/Hand-Gesture-Control/releases/latest
+- Simple photo demo: https://hand-gesture-control.streamlit.app/
+
+A website cannot move your mouse or open your folders (browsers block this for safety), so the website shows what Wavely sees and which action it would run. The Windows program does the real actions.
