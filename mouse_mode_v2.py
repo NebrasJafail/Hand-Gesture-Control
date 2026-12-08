@@ -5,6 +5,8 @@ New in v2:
   - ON / OFF posture: hold a FIST for 1.5 s = mouse PAUSED,
                       hold an OPEN PALM for 1.5 s = mouse ACTIVE again.
   - Smoother cursor: slow hand = very smooth, fast hand = quick.
+  - (smooth update) One Euro filter + dead zone + a glide thread that moves the cursor 120 times
+    a second, so it no longer jumps with every camera picture.
   - Click happens when you OPEN the pinch (so dragging is possible).
   - Double click: pinch twice quickly (Windows turns two quick clicks into one double click).
   - Drag: keep the pinch closed for 0.6 s, move the hand, open the pinch to drop.
@@ -14,12 +16,22 @@ Mouse mode is still an early test.
 """
 import ctypes
 import math
+import threading
 import time
 
 # ---------- settings (change these to tune it) ----------
 MARGIN = 0.2        # ignore the edges of the camera, so you can reach the screen corners
-SMOOTH_MIN = 0.08   # slow hand: very smooth
-SMOOTH_MAX = 0.5    # fast hand: follows quickly
+SMOOTH_MIN = 0.08   # (old smoothing, not used any more: see the One Euro filter below)
+SMOOTH_MAX = 0.5
+# --- smooth mouse (new) ---
+# 1) One Euro filter: when the hand is slow it removes the shaking, when the hand is fast it follows quickly.
+FILTER_MIN_CUTOFF = 0.8   # smaller = smoother when the hand is still (but a little slower)
+FILTER_BETA = 0.012       # bigger = less delay when the hand moves fast
+DEAD_ZONE = 4             # pixels: tiny moves of a still hand are ignored (no shaking)
+# 2) Glide: the camera gives only ~20 pictures a second, so the cursor used to JUMP 20 times a second.
+#    Now a small helper (a thread) moves the cursor 120 times a second, gliding toward the finger.
+GLIDE_HZ = 120            # how many small cursor steps per second
+GLIDE = 0.35              # how much of the remaining way each step goes (bigger = faster, smaller = softer)
 PINCH_ON = 0.25     # pinch ratio below this = fingers touching
 PINCH_OFF = 0.40    # pinch ratio above this = fingers open again
 DRAG_HOLD = 0.6     # seconds of holding a pinch before it becomes a drag
@@ -67,7 +79,15 @@ def ratio(hand, a, b):
     return distance(hand[a], hand[b]) / distance(hand[0], hand[9])
 
 
+def _settle():
+    """Before a click: put the cursor exactly on the target (no gliding in between)."""
+    if _glide["tx"] is not None:
+        user32.SetCursorPos(int(round(_glide["tx"])), int(round(_glide["ty"])))
+        _glide["x"], _glide["y"] = _glide["tx"], _glide["ty"]
+
+
 def left_click():
+    _settle()
     user32.mouse_event(LEFT_DOWN, 0, 0, 0, 0)
     user32.mouse_event(LEFT_UP, 0, 0, 0, 0)
 
@@ -77,22 +97,86 @@ def right_click():
     user32.mouse_event(RIGHT_UP, 0, 0, 0, 0)
 
 
+class OneEuro:
+    """One Euro filter (a well known filter for shaky pointers). Slow hand = strong smoothing,
+    fast hand = almost no smoothing, so the cursor is calm AND quick."""
+    def __init__(self):
+        self.x = None
+        self.dx = 0.0
+        self.t = None
+
+    @staticmethod
+    def _alpha(cutoff, dt):
+        tau = 1.0 / (2 * math.pi * cutoff)
+        return 1.0 / (1.0 + tau / dt)
+
+    def __call__(self, x, t):
+        if self.x is None:
+            self.x, self.t = x, t
+            return x
+        dt = max(t - self.t, 1e-3)
+        dx = (x - self.x) / dt
+        a_d = self._alpha(1.0, dt)
+        self.dx = a_d * dx + (1 - a_d) * self.dx
+        cutoff = FILTER_MIN_CUTOFF + FILTER_BETA * abs(self.dx)
+        a = self._alpha(cutoff, dt)
+        self.x = a * x + (1 - a) * self.x
+        self.t = t
+        return self.x
+
+
+_glide = {"tx": None, "ty": None, "x": None, "y": None, "last": 0.0, "jump": False}
+_glide_thread = None
+
+
+def _glide_loop():
+    """Runs in the background: moves the cursor in small steps toward the target (120 times a second)."""
+    step = 1.0 / GLIDE_HZ
+    while True:
+        g = _glide
+        # only while the hand is in MOUSE mode (a new target came in the last 0.4 s);
+        # otherwise the real mouse is free
+        if g["tx"] is not None and time.time() - g["last"] < 0.4:
+            if g["jump"] or g["x"] is None:
+                g["x"], g["y"], g["jump"] = g["tx"], g["ty"], False
+            else:
+                g["x"] += (g["tx"] - g["x"]) * GLIDE
+                g["y"] += (g["ty"] - g["y"]) * GLIDE
+            nx, ny = int(round(g["x"])), int(round(g["y"]))
+            if (nx, ny) != g.get("sent"):
+                user32.SetCursorPos(nx, ny)
+                g["sent"] = (nx, ny)
+        time.sleep(step)
+
+
+def _start_glide():
+    global _glide_thread
+    if _glide_thread is None or not _glide_thread.is_alive():
+        _glide_thread = threading.Thread(target=_glide_loop, daemon=True)
+        _glide_thread.start()
+
+
 def move_cursor(hand, ms):
-    """Index tip -> cursor, with speed-based smoothing."""
+    """Index tip -> cursor: One Euro filter + dead zone, then the glide thread moves the cursor smoothly."""
+    _start_glide()
+    now = time.time()
     tip = hand[8]
     x = (1 - tip.x - MARGIN) / (1 - 2 * MARGIN)   # 1 - x because the picture is mirrored
     y = (tip.y - MARGIN) / (1 - 2 * MARGIN)
     x = min(max(x, 0.0), 1.0)
     y = min(max(y, 0.0), 1.0)
     target_x, target_y = x * (SCREEN_W - 1), y * (SCREEN_H - 1)
-    if ms["x"] is None:
+    if ms["x"] is None or "fx" not in ms:          # new start: jump to the finger at once
+        ms["fx"], ms["fy"] = OneEuro(), OneEuro()
         ms["x"], ms["y"] = target_x, target_y
+        ms["fx"](target_x, now)
+        ms["fy"](target_y, now)
+        _glide["jump"] = True
     else:
-        gap = math.hypot(target_x - ms["x"], target_y - ms["y"])      # how far the target is
-        smooth = min(SMOOTH_MAX, SMOOTH_MIN + gap / (SCREEN_W * 0.25))  # far = faster
-        ms["x"] += (target_x - ms["x"]) * smooth
-        ms["y"] += (target_y - ms["y"]) * smooth
-    user32.SetCursorPos(int(ms["x"]), int(ms["y"]))
+        fx, fy = ms["fx"](target_x, now), ms["fy"](target_y, now)
+        if math.hypot(fx - ms["x"], fy - ms["y"]) >= DEAD_ZONE:   # ignore tiny shakes
+            ms["x"], ms["y"] = fx, fy
+    _glide["tx"], _glide["ty"], _glide["last"] = ms["x"], ms["y"], now
 
 
 def release_everything(ms):
@@ -153,6 +237,7 @@ def mouse_step(hand, ms, label=None, now=None):
     elif ms["pinched"]:
         if not ms["dragging"] and pinch < PINCH_ON and now - ms["pinch_start"] >= DRAG_HOLD:
             ms["dragging"] = True
+            _settle()
             user32.mouse_event(LEFT_DOWN, 0, 0, 0, 0)       # pick up
         if pinch > PINCH_OFF:                               # fingers opened
             if ms["dragging"]:
