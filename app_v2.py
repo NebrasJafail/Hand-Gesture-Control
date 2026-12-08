@@ -36,7 +36,7 @@ import zoom_mode as zm           # zoom with two open hands (apart = in, togethe
 VICTORY_STILL = 1.0   # seconds without scrolling before the victory command may run
 KEYBOARD_STILL = 1.0  # two open hands must be STILL this long before the keyboard opens (else it is zoom)
 PREDICT_EVERY = 3     # the model looks at 1 frame out of 3 (the instructor's tip: do not send every frame)
-SHOW_EVERY = 2        # the picture on the page updates every 2nd frame
+SHOW_EVERY = 3        # the picture on the page updates every 3rd frame (lighter = smoother mouse)
 
 camera_number = 0
 backend = "Default"   # or "DirectShow"
@@ -246,6 +246,9 @@ if camera_on:
     else:
         cap = cv2.VideoCapture(camera_number)
     cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)                  # keep only the newest frame: less delay
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)               # a normal size picture = faster camera
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+    cap.set(cv2.CAP_PROP_FPS, 30)
     if not cap.isOpened():
         st.error("Could not open the camera. Close any other program using it "
                  "(for example a notebook) and turn the camera switch off and on.")
