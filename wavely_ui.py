@@ -127,7 +127,7 @@ def hero_html(dark):
             '<h1>Control your computer with a <span>wave of your hand.</span></h1>'
             '<p>Wavely turns your webcam into a touch-free keyboard and mouse. '
             'No extra device is needed.</p>'
-            '<div class="wv-chips"><span>Webcam only</span><span>7 trained gestures</span>'
+            '<div class="wv-chips"><span>Webcam only</span><span>14 hand gestures</span><span>Customizable actions</span>'
             '<span>97%% accuracy on a new session</span></div></div>'
             '<div class="wv-hero-art"><img src="data:image/svg+xml;base64,%s" alt=""></div></div>' % art)
 
