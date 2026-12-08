@@ -12,6 +12,7 @@ New in v2:
   - mouse mode shows ACTIVE / PAUSED / DRAGGING
 
 Run it with:  streamlit run app_v2.py     (or double-click run_gesture_v2.bat)
+On the website (wavely.streamlit.app) the same file runs in WEB mode: see web_live.py.
 """
 import os
 import time
@@ -32,6 +33,10 @@ import poses                     # rules: which fingers are up
 import scroll_mode as sm         # scroll with two fingers
 import volume_mode as vm         # volume mode: thumb + index distance = volume
 import zoom_mode as zm           # zoom with two open hands (apart = in, together = out)
+
+# On the website (Streamlit Cloud = Linux server, no camera, no Windows) we use the WEB mode:
+# the camera runs in the visitor's browser (web_live.py). On your Windows computer nothing changes.
+IS_WEB = os.name != "nt" or os.environ.get("WAVELY_WEB") == "1"
 
 VICTORY_STILL = 1.0   # seconds without scrolling before the victory command may run
 KEYBOARD_STILL = 1.0  # two open hands must be STILL this long before the keyboard opens (else it is zoom)
@@ -89,6 +94,9 @@ with ui.nav_box():
         with help_col.expander("📋 Gestures table"):
             st.table(gestures_table())
 st.markdown(ui.hero_html(dark), unsafe_allow_html=True)
+if IS_WEB:
+    import web_live
+    web_live.intro()
 st.markdown('<div class="wv-section">LIVE CONTROL</div>', unsafe_allow_html=True)
 
 
@@ -240,7 +248,9 @@ def show_status(mouse_text=""):   # mouse_text = what the hand is doing now (MOU
 
 show_status()
 
-if camera_on:
+if camera_on and IS_WEB:                           # website: live camera from the browser
+    web_live.run_live(model, feature_cols, frame_box, info_box, status_html, show_status, EMOJI)
+elif camera_on:
     if backend == "DirectShow":
         cap = cv2.VideoCapture(camera_number, cv2.CAP_DSHOW)
     else:
