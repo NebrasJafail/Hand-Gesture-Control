@@ -109,10 +109,22 @@ def action_text(label):
         return ""
 
 
+INTRO_CSS = """<style>
+.wv-web{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:16px;margin:4px 0 10px;
+  background:rgba(133,156,233,.14);border:1px solid rgba(133,156,233,.40)}
+.wv-web .i{font-size:22px;line-height:1}.wv-web b{color:inherit}
+[data-testid="stLinkButton"] a{background:linear-gradient(135deg,#EEAABD,#859CE9)!important;border:none!important;
+  border-radius:999px!important}
+[data-testid="stLinkButton"] a, [data-testid="stLinkButton"] a *{color:#14123A!important;font-weight:700!important}
+</style>"""
+
+
 def intro():
-    st.info("🌐 **Web demo.** The camera runs in your browser and Wavely reads your hand live. "
-            "A website is not allowed to move your mouse or open your folders, so here the actions are only "
-            "shown. To control your computer for real, download Wavely for Windows.")
+    st.markdown(INTRO_CSS, unsafe_allow_html=True)
+    st.markdown('<div class="wv-web"><div class="i">🌐</div><div><b>Web demo.</b> The camera runs in your browser '
+                "and Wavely reads your hand live. A website is not allowed to move your mouse or open your folders, "
+                "so here the actions are only shown. To control your computer for real, "
+                "<b>download Wavely for Windows</b>.</div></div>", unsafe_allow_html=True)
     c1, c2 = st.columns(2)
     c1.link_button("⬇️ Download Wavely for Windows", DOWNLOAD_URL, use_container_width=True)
     c2.link_button("💻 Code on GitHub", CODE_URL, use_container_width=True)
