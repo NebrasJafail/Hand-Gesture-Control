@@ -27,7 +27,10 @@ The app is made with Streamlit. It has a light mode and a dark mode.
 - Scroll: show two fingers and move your hand up and down.
 - Volume: show three fingers and turn your hand.
 - Zoom: show two open hands, then move them apart (zoom in) or together (zoom out). Hold them still to open the keyboard.
-- 7 gesture commands from the model: open_palm, victory, ok, fist, thumbs_up, thumbs_down, call_me. Each one can do an action (for example: make a folder, write text, say "Yes" or "No", or send a "please call me" email). You can change the actions inside the app.
+- 9 gesture commands:
+  - 7 from the model: open_palm, victory, ok, fist, thumbs_up, thumbs_down, call_me.
+  - 2 with both hands: two open hands held still (opens the on-screen keyboard) and two fists (records a voice note).
+  - Each one can do an action (for example: make a folder, write text, say "Yes" or "No", send a "please call me" email, or record a voice note). You can change the actions inside the app.
 
 The mouse, scroll, volume and zoom gestures use simple rules (which fingers are up). They do not need the model.
 
