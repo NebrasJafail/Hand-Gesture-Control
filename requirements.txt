@@ -4,3 +4,5 @@ mediapipe
 pandas
 scikit-learn
 numpy
+streamlit-webrtc
+av
